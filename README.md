@@ -18,3 +18,7 @@ The project is separated in 4 different "techs", they are distributed like this:
 This open source project was created as a learning experience by participating
 in the
 [Stellar ZK Gaming hackathon](https://dorahacks.io/hackathon/stellar-hacks-zk-gaming/detail).
+
+## IMPORTANT
+
+This code has not been fully tested nor has been audited, it could have bugs and it's a game just for fun so keep that in mind if you are going to copy this code for a production app.

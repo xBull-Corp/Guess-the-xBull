@@ -1,11 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
-  "contracts/*",
+    "contracts/*",
+    "ultrahonk-soroban-verifier"
 ]
 
 [workspace.dependencies]
-soroban-sdk = "23"
+soroban-sdk = { version = "25.1.0", features = ["alloc"] }
+ultrahonk_soroban_verifier = { path = "ultrahonk-soroban-verifier", default-features = false }
 
 [profile.release]
 opt-level = "z"
