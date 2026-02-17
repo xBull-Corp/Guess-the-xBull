@@ -150,21 +150,44 @@ fn test_flow() {
 
     let player_2_card: BytesN<32> = e.crypto().keccak256(&Bytes::from_array(&e, &player_2_card_hash)).to_bytes();
 
-    let cards_input: (BytesN<32>, BytesN<32>) = (player_1_card.clone(), player_2_card.clone());
+    assert!(contract.try_set_card(&player_1, &game_1_id, &player_1_card).is_err());
 
-    assert!(contract.try_set_cards(&0, &game_1_id, &cards_input).is_err());
-
-    contract
+    assert!(contract
         .mock_auths(&[MockAuth {
-            address: &admin,
+            address: &player_2,
             invoke: &MockAuthInvoke {
                 contract: &contract_id,
-                fn_name: "set_cards",
-                args: (0u32, game_1_id.clone(), cards_input.clone()).into_val(&e),
+                fn_name: "set_card",
+                args: (player_1.clone(), game_1_id.clone(), player_1_card.clone()).into_val(&e),
                 sub_invokes: &[],
             },
         }])
-        .set_cards(&0, &game_1_id, &cards_input);
+        .try_set_card(&player_1, &game_1_id, &player_1_card)
+        .is_err());
+
+    contract
+        .mock_auths(&[MockAuth {
+            address: &player_1,
+            invoke: &MockAuthInvoke {
+                contract: &contract_id,
+                fn_name: "set_card",
+                args: (player_1.clone(), game_1_id.clone(), player_1_card.clone()).into_val(&e),
+                sub_invokes: &[],
+            },
+        }])
+        .set_card(&player_1, &game_1_id, &player_1_card);
+
+    contract
+        .mock_auths(&[MockAuth {
+            address: &player_2,
+            invoke: &MockAuthInvoke {
+                contract: &contract_id,
+                fn_name: "set_card",
+                args: (player_2.clone(), game_1_id.clone(), player_2_card.clone()).into_val(&e),
+                sub_invokes: &[],
+            },
+        }])
+        .set_card(&player_2, &game_1_id, &player_2_card);
 
     game_1 = contract.game(&game_1_id).unwrap();
 

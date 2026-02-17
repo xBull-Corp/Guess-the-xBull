@@ -16,4 +16,6 @@ pub enum ContractError {
     VerificationFailed = 380,
     InvalidBetAmount = 390,
     InvalidProof = 400,
+    InvalidCaller = 410,
+    CardAlreadySet = 420,
 }

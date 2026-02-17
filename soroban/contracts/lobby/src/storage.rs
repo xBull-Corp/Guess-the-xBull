@@ -8,7 +8,6 @@ pub enum StorageKeys {
     Treasury,         // -> Address
     Fee,              // -> u128
     Game(BytesN<32>), // -> Game
-    Worker(u32),      // -> Game
     Vk,               // -> Bytes
 }
 
@@ -54,17 +53,4 @@ pub struct Game {
 
 pub fn game(e: &Env, id: &BytesN<32>, value: Option<Game>) -> Option<Game> {
     persistent_consumer(&e, &StorageKeys::Game(id.clone()), value)
-}
-
-pub fn get_worker(e: &Env, index: u32) -> Option<Address> {
-    persistent_consumer(&e, StorageKeys::Worker(index), None)
-}
-
-pub fn set_worker(e: &Env, index: u32, value: Option<Address>) {
-    match value {
-        None => e.storage().persistent().remove(&StorageKeys::Worker(index)),
-        Some(address) => {
-            persistent_consumer(&e, StorageKeys::Worker(index), Some(address));
-        }
-    }
 }

@@ -1,5 +1,5 @@
 use crate::errors::ContractError;
-use crate::storage::{admin, currency, extend_instance, fee, game, get_worker, set_worker, treasury, vk, Game};
+use crate::storage::{admin, currency, extend_instance, fee, game, treasury, vk, Game};
 use crate::utils::{deposit_funds, withdraw_funds, SCALAR_7};
 use soroban_sdk::{contract, contractimpl, panic_with_error, Address, Bytes, BytesN, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, PROOF_BYTES};
@@ -9,8 +9,6 @@ trait ContractTrait {
 
     fn upgrade(e: Env, hash: BytesN<32>);
 
-    fn set_worker(e: Env, index: u32, address: Option<Address>);
-
     fn create(e: Env, creator: Address, bet: u128) -> BytesN<32>;
 
     fn game(e: Env, id: BytesN<32>) -> Option<Game>;
@@ -19,7 +17,7 @@ trait ContractTrait {
     fn join(e: Env, caller: Address, id: BytesN<32>);
 
     /// This method is called by a worker once two players have picked a card and want to start the game
-    fn set_cards(e: Env, worker: u32, id: BytesN<32>, cards: (BytesN<32>, BytesN<32>));
+    fn set_card(e: Env, caller: Address, id: BytesN<32>, card: BytesN<32>);
 
     /// This method is called by the person who believes it knows the card of the other player
     fn guess_card(e: Env, id: BytesN<32>, public_bytes: Bytes, proof_bytes: Bytes);
@@ -32,7 +30,6 @@ pub struct Contract;
 impl ContractTrait for Contract {
     fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_treasury: Address, new_fee: u128, new_vk: Bytes) {
         admin(&e, Some(new_admin.clone()));
-        set_worker(&e, 0, Some(new_admin));
         currency(&e, Some(new_currency));
         treasury(&e, Some(new_treasury));
         fee(&e, Some(new_fee));
@@ -43,15 +40,6 @@ impl ContractTrait for Contract {
     fn upgrade(e: Env, hash: BytesN<32>) {
         admin(&e, None).unwrap().require_auth();
         e.deployer().update_current_contract_wasm(hash);
-        extend_instance(&e);
-    }
-
-    fn set_worker(e: Env, index: u32, address: Option<Address>) {
-        admin(&e, None).unwrap().require_auth();
-        if index == 0 {
-            panic_with_error!(&e, ContractError::InvalidWorkerIndex);
-        }
-        set_worker(&e, index, address);
         extend_instance(&e);
     }
 
@@ -102,12 +90,32 @@ impl ContractTrait for Contract {
         saved_game.opponent = Some(caller);
         game(&e, &id, Some(saved_game));
     }
-    fn set_cards(e: Env, worker: u32, id: BytesN<32>, cards: (BytesN<32>, BytesN<32>)) {
+    fn set_card(e: Env, caller: Address, id: BytesN<32>, card: BytesN<32>) {
         extend_instance(&e);
-        get_worker(&e, worker).unwrap().require_auth();
         let mut saved_game: Game = game(&e, &id, None).unwrap();
-        saved_game.creator_card = Some(cards.0);
-        saved_game.opponent_card = Some(cards.1);
+
+        let is_creator: bool = if caller == saved_game.creator {
+            true
+        } else if caller == saved_game.clone().opponent.unwrap() {
+            false
+        } else {
+            panic_with_error!(&e, ContractError::InvalidCaller);
+        };
+
+        if is_creator {
+            if saved_game.creator_card.is_some() {
+                panic_with_error!(&e, ContractError::CardAlreadySet);
+            }
+            saved_game.creator.require_auth();
+            saved_game.creator_card = Some(card);
+        } else {
+            if saved_game.opponent_card.is_some() {
+                panic_with_error!(&e, ContractError::CardAlreadySet);
+            }
+            saved_game.opponent.clone().unwrap().require_auth();
+            saved_game.opponent_card = Some(card);
+        }
+
         game(&e, &id, Some(saved_game));
     }
 
