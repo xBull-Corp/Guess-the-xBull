@@ -46,7 +46,6 @@ pub struct Game {
     // This is the keccak256 result, not the original hashed id of the card
     pub opponent_card: Option<BytesN<32>>,
     pub winner: Option<Address>,
-    pub bet: u128,
     pub created_at: u64,
     pub finished_at: Option<u64>,
 }

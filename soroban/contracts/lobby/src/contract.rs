@@ -1,15 +1,15 @@
 use crate::errors::ContractError;
 use crate::storage::{admin, currency, extend_instance, fee, game, treasury, vk, Game};
-use crate::utils::{deposit_funds, withdraw_funds, SCALAR_7};
+use crate::utils::deposit_funds;
 use soroban_sdk::{contract, contractimpl, panic_with_error, Address, Bytes, BytesN, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, PROOF_BYTES};
 
 trait ContractTrait {
-    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_treasury: Address, new_fee: u128, new_vk: Bytes);
+    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes);
 
     fn upgrade(e: Env, hash: BytesN<32>);
 
-    fn create(e: Env, creator: Address, bet: u128) -> BytesN<32>;
+    fn create(e: Env, creator: Address) -> BytesN<32>;
 
     fn game(e: Env, id: BytesN<32>) -> Option<Game>;
 
@@ -28,10 +28,9 @@ pub struct Contract;
 
 #[contractimpl]
 impl ContractTrait for Contract {
-    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_treasury: Address, new_fee: u128, new_vk: Bytes) {
+    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes) {
         admin(&e, Some(new_admin.clone()));
         currency(&e, Some(new_currency));
-        treasury(&e, Some(new_treasury));
         fee(&e, Some(new_fee));
         vk(&e, Some(new_vk));
         extend_instance(&e);
@@ -43,14 +42,10 @@ impl ContractTrait for Contract {
         extend_instance(&e);
     }
 
-    fn create(e: Env, creator: Address, bet: u128) -> BytesN<32> {
+    fn create(e: Env, creator: Address) -> BytesN<32> {
         creator.require_auth();
 
-        if bet > 0 && bet < SCALAR_7 {
-            panic_with_error!(&e, ContractError::InvalidBetAmount);
-        }
-
-        deposit_funds(&e, &creator, &bet);
+        deposit_funds(&e, &creator, &fee(&e, None).unwrap());
         let id: BytesN<32> = e.prng().gen();
 
         let new_game: Game = game(
@@ -63,7 +58,6 @@ impl ContractTrait for Contract {
                 opponent: None,
                 opponent_card: None,
                 winner: None,
-                bet,
                 created_at: e.ledger().timestamp(),
                 finished_at: None,
             }),
@@ -79,6 +73,7 @@ impl ContractTrait for Contract {
         extend_instance(&e);
         game(&e, &id, None)
     }
+
     fn join(e: Env, caller: Address, id: BytesN<32>) {
         extend_instance(&e);
         caller.require_auth();
@@ -86,10 +81,11 @@ impl ContractTrait for Contract {
         if saved_game.opponent.is_some() {
             panic_with_error!(&e, ContractError::CanNotJoinGame);
         }
-        deposit_funds(&e, &caller, &saved_game.bet);
+        deposit_funds(&e, &caller, &fee(&e, None).unwrap());
         saved_game.opponent = Some(caller);
         game(&e, &id, Some(saved_game));
     }
+
     fn set_card(e: Env, caller: Address, id: BytesN<32>, card: BytesN<32>) {
         extend_instance(&e);
         let mut saved_game: Game = game(&e, &id, None).unwrap();
@@ -171,13 +167,6 @@ impl ContractTrait for Contract {
         };
 
         saved_game.finished_at = Some(e.ledger().timestamp());
-
-        if saved_game.bet > 0 {
-            let fee: u128 = (saved_game.bet * 2) * fee(&e, None).unwrap() / SCALAR_7;
-            let prize: u128 = (saved_game.bet * 2).saturating_sub(fee);
-            withdraw_funds(&e, &treasury(&e, None).unwrap(), &fee);
-            withdraw_funds(&e, &saved_game.winner.clone().unwrap(), &prize);
-        }
 
         game(&e, &saved_game.id.clone(), Some(saved_game));
     }

@@ -13,7 +13,6 @@ fn test_flow() {
     e.ledger().set_timestamp(5000);
 
     let admin: Address = Address::generate(&e);
-    let treasury: Address = Address::generate(&e);
     let vk_raw: &[u8] = include_bytes!("./../../../../circuit/target/vk");
     let vk_bytes: Bytes = Bytes::from_slice(&e, &vk_raw);
     let proof_raw: &[u8] = include_bytes!("./../../../../circuit/target/proof");
@@ -26,12 +25,9 @@ fn test_flow() {
     let currency_sac: token::StellarAssetClient = token::StellarAssetClient::new(&e, &currency.address());
     let currency_client: token::Client = token::Client::new(&e, &currency.address());
 
-    let fee: u128 = 3000000u128;
+    let fee: u128 = 50000000u128;
 
-    let contract_id: Address = e.register(
-        Contract,
-        ContractArgs::__constructor(&admin, &currency.address(), &treasury, &fee, &vk_bytes),
-    );
+    let contract_id: Address = e.register(Contract, ContractArgs::__constructor(&admin, &currency.address(), &fee, &vk_bytes));
     let contract: ContractClient = ContractClient::new(&e, &contract_id);
 
     let pre_computed_game_1_id: BytesN<32> = BytesN::from_array(
@@ -60,7 +56,7 @@ fn test_flow() {
     currency_sac.mock_all_auths().mint(&player_3, &(SCALAR_7 as i128 * 200));
     currency_sac.mock_all_auths().mint(&player_4, &(SCALAR_7 as i128 * 200));
 
-    assert!(contract.try_create(&player_1, &(100 * SCALAR_7)).is_err());
+    assert!(contract.try_create(&player_1).is_err());
 
     let game_1_id: BytesN<32> = contract
         .mock_auths(&[MockAuth {
@@ -68,20 +64,20 @@ fn test_flow() {
             invoke: &MockAuthInvoke {
                 contract: &contract_id,
                 fn_name: "create",
-                args: (player_1.clone(), 100 * SCALAR_7).into_val(&e),
+                args: (player_1.clone(),).into_val(&e),
                 sub_invokes: &[MockAuthInvoke {
                     contract: &currency.address(),
                     fn_name: "transfer",
-                    args: (player_1.clone(), contract_id.clone(), 100 * SCALAR_7 as i128).into_val(&e),
+                    args: (player_1.clone(), contract_id.clone(), fee as i128).into_val(&e),
                     sub_invokes: &[],
                 }],
             },
         }])
-        .create(&player_1, &(100 * SCALAR_7));
+        .create(&player_1);
 
     assert_eq!(pre_computed_game_1_id, game_1_id);
 
-    let game_2_id: BytesN<32> = contract.mock_all_auths().create(&player_3, &0u128);
+    let game_2_id: BytesN<32> = contract.mock_all_auths().create(&player_3);
 
     assert_eq!(pre_computed_game_2_id, game_2_id);
 
@@ -90,7 +86,6 @@ fn test_flow() {
     let mut game_1: Game = contract.game(&game_1_id).unwrap();
 
     assert_eq!(game_1.id, game_1_id);
-    assert_eq!(game_1.bet, 100 * SCALAR_7);
     assert_eq!(game_1.created_at, 5000);
     assert_eq!(game_1.creator, player_1);
     assert_eq!(game_1.creator_card, None);
@@ -110,7 +105,7 @@ fn test_flow() {
                 sub_invokes: &[MockAuthInvoke {
                     contract: &currency.address(),
                     fn_name: "transfer",
-                    args: (player_2.clone(), contract_id.clone(), 100 * SCALAR_7 as i128).into_val(&e),
+                    args: (player_2.clone(), contract_id.clone(), fee as i128).into_val(&e),
                     sub_invokes: &[],
                 }],
             },
@@ -120,7 +115,7 @@ fn test_flow() {
     game_1 = contract.game(&game_1_id).unwrap();
 
     assert_eq!(game_1.opponent.unwrap(), player_2);
-    assert_eq!(currency_client.balance(&contract_id), 100 * 2 * SCALAR_7 as i128);
+    assert_eq!(currency_client.balance(&contract_id), fee as i128 * 3);
 
     let player_1_card_og: BytesN<32> = BytesN::from_array(
         &e,
@@ -223,9 +218,4 @@ fn test_flow() {
             },
         }])
         .guess_card(&game_1_id, &public_inputs_bytes, &proof_bytes);
-
-    assert_eq!(currency_client.balance(&player_1) as u128, SCALAR_7 * 100);
-    let game_fee: u128 = fee * (game_1.bet * 2) / SCALAR_7;
-    assert_eq!(currency_client.balance(&treasury) as u128, game_fee);
-    assert_eq!(currency_client.balance(&player_2) as u128, (SCALAR_7 * 300) - game_fee);
 }
