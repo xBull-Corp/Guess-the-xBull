@@ -1,6 +1,7 @@
 use crate::errors::ContractError;
-use crate::storage::{admin, currency, extend_instance, fee, game, treasury, vk, Game};
+use crate::storage::{admin, currency, extend_instance, fee, game, index, vk, Game};
 use crate::utils::deposit_funds;
+use soroban_sdk::xdr::ToXdr;
 use soroban_sdk::{contract, contractimpl, panic_with_error, Address, Bytes, BytesN, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, PROOF_BYTES};
 
@@ -33,6 +34,7 @@ impl ContractTrait for Contract {
         currency(&e, Some(new_currency));
         fee(&e, Some(new_fee));
         vk(&e, Some(new_vk));
+        index(&e, Some(0));
         extend_instance(&e);
     }
 
@@ -46,7 +48,8 @@ impl ContractTrait for Contract {
         creator.require_auth();
 
         deposit_funds(&e, &creator, &fee(&e, None).unwrap());
-        let id: BytesN<32> = e.prng().gen();
+        let index: u128 = index(&e, Some(index(&e, None).unwrap() + 1)).unwrap();
+        let id: BytesN<32> = e.crypto().keccak256(&index.to_xdr(&e)).to_bytes();
 
         let new_game: Game = game(
             &e,

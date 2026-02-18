@@ -33,16 +33,16 @@ fn test_flow() {
     let pre_computed_game_1_id: BytesN<32> = BytesN::from_array(
         &e,
         &[
-            82, 78, 226, 155, 156, 113, 7, 94, 210, 231, 31, 49, 14, 38, 158, 29, 119, 169, 67, 74, 0, 33, 229, 5, 124, 88, 142, 155, 100,
-            252, 88, 124,
+            1, 64, 225, 25, 92, 57, 239, 134, 97, 201, 29, 230, 32, 26, 197, 136, 228, 217, 79, 119, 176, 43, 17, 96, 137, 34, 74, 101,
+            197, 72, 162, 74,
         ],
     );
 
     let pre_computed_game_2_id: BytesN<32> = BytesN::from_array(
         &e,
         &[
-            58, 53, 9, 51, 225, 186, 130, 234, 56, 240, 132, 215, 17, 131, 118, 27, 217, 186, 35, 178, 189, 205, 223, 237, 2, 252, 91, 97,
-            174, 145, 121, 47,
+            83, 180, 169, 141, 120, 218, 182, 255, 29, 109, 217, 146, 191, 224, 206, 34, 172, 92, 251, 68, 143, 246, 66, 233, 37, 103, 47,
+            78, 198, 28, 199, 42,
         ],
     );
 
@@ -143,7 +143,7 @@ fn test_flow() {
     player_2_card_input[..32].copy_from_slice(&player_2_card_hash);
     player_2_card_input[32..].copy_from_slice(&game_2_id.to_array());
 
-    let player_2_card: BytesN<32> = e.crypto().keccak256(&Bytes::from_array(&e, &player_2_card_hash)).to_bytes();
+    let player_2_card: BytesN<32> = e.crypto().keccak256(&Bytes::from_array(&e, &player_2_card_input)).to_bytes();
 
     assert!(contract.try_set_card(&player_1, &game_1_id, &player_1_card).is_err());
 

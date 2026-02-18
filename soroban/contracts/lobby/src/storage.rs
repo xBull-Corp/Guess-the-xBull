@@ -5,10 +5,10 @@ use soroban_sdk::{contracttype, Address, Bytes, BytesN, Env};
 pub enum StorageKeys {
     Admin,            // -> Address
     Currency,         // -> Address
-    Treasury,         // -> Address
     Fee,              // -> u128
     Game(BytesN<32>), // -> Game
     Vk,               // -> Bytes
+    Index,            // -> u128
 }
 
 pub fn admin(e: &Env, value: Option<Address>) -> Option<Address> {
@@ -19,16 +19,16 @@ pub fn currency(e: &Env, value: Option<Address>) -> Option<Address> {
     instance_consumer(&e, StorageKeys::Currency, value)
 }
 
-pub fn treasury(e: &Env, value: Option<Address>) -> Option<Address> {
-    instance_consumer(&e, StorageKeys::Treasury, value)
-}
-
 pub fn fee(e: &Env, value: Option<u128>) -> Option<u128> {
     instance_consumer(&e, StorageKeys::Fee, value)
 }
 
 pub fn vk(e: &Env, value: Option<Bytes>) -> Option<Bytes> {
     instance_consumer(&e, StorageKeys::Vk, value)
+}
+
+pub fn index(e: &Env, value: Option<u128>) -> Option<u128> {
+    instance_consumer(&e, StorageKeys::Index, value)
 }
 
 pub fn extend_instance(e: &Env) {
