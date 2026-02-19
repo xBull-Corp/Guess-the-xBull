@@ -4,6 +4,7 @@ use crate::contract::{Contract, ContractArgs, ContractClient};
 use crate::storage::Game;
 use crate::utils::SCALAR_7;
 use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract};
+use soroban_sdk::xdr::ToXdr;
 use soroban_sdk::{token, Address, Bytes, BytesN, Env, IntoVal};
 use ultrahonk_soroban_verifier::PROOF_BYTES;
 
@@ -46,10 +47,10 @@ fn test_flow() {
         ],
     );
 
-    let player_1: Address = Address::generate(&e);
-    let player_2: Address = Address::generate(&e);
-    let player_3: Address = Address::generate(&e);
-    let player_4: Address = Address::generate(&e);
+    let player_1: Address = Address::from_str(&e, "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM");
+    let player_2: Address = Address::from_str(&e, "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4");
+    let player_3: Address = Address::from_str(&e, "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOLZM");
+    let player_4: Address = Address::from_str(&e, "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARQG5");
 
     currency_sac.mock_all_auths().mint(&player_1, &(SCALAR_7 as i128 * 200));
     currency_sac.mock_all_auths().mint(&player_2, &(SCALAR_7 as i128 * 200));
@@ -124,7 +125,12 @@ fn test_flow() {
             44, 78, 116, 126,
         ],
     );
-    let player_1_card_hash: [u8; 32] = e.crypto().keccak256(&player_1_card_og.to_bytes()).to_array();
+    let player_1_hash: [u8; 32] = e.crypto().keccak256(&player_1.clone().to_xdr(&e)).to_array();
+    let mut player_1_card_hash_input: [u8; 64] = [0; 64];
+    player_1_card_hash_input[0..32].copy_from_slice(&player_1_card_og.to_array());
+    player_1_card_hash_input[32..].copy_from_slice(&player_1_hash);
+    let player_1_card_hash: [u8; 32] = e.crypto().keccak256(&Bytes::from_slice(&e, &player_1_card_hash_input)).to_array();
+
     let mut player_1_card_input: [u8; 64] = [0u8; 64];
     player_1_card_input[0..32].copy_from_slice(&player_1_card_hash);
     player_1_card_input[32..].copy_from_slice(&game_1_id.to_array());

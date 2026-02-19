@@ -1,4 +1,4 @@
-build_test_data:
+build:
 	rm -rf target
 	nargo compile
 	nargo execute
