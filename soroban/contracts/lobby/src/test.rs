@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::contract::{Contract, ContractArgs, ContractClient};
+use crate::game_hub_wasm::WASM as GameHubWASM;
 use crate::storage::Game;
 use crate::utils::SCALAR_7;
 use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract};
@@ -27,8 +28,14 @@ fn test_flow() {
     let currency_client: token::Client = token::Client::new(&e, &currency.address());
 
     let fee: u128 = 50000000u128;
+    let game_hub: Address = Address::from_str(&e, "CB4VZAT2U3UC6XFK3N23SKRF2NDCMP3QHJYMCHHFMZO7MRQO6DQ2EMYG");
 
-    let contract_id: Address = e.register(Contract, ContractArgs::__constructor(&admin, &currency.address(), &fee, &vk_bytes));
+    e.register_at(&game_hub, GameHubWASM, ());
+
+    let contract_id: Address = e.register(
+        Contract,
+        ContractArgs::__constructor(&admin, &currency.address(), &fee, &vk_bytes, &game_hub),
+    );
     let contract: ContractClient = ContractClient::new(&e, &contract_id);
 
     let pre_computed_game_1_id: BytesN<32> = BytesN::from_array(
@@ -218,4 +225,9 @@ fn test_flow() {
             },
         }])
         .guess_card(&player_2, &game_1_id, &public_inputs_bytes, &proof_bytes);
+
+    game_1 = contract.game(&game_1_id).unwrap();
+
+    assert_eq!(game_1.winner.unwrap(), player_2);
+    assert_eq!(game_1.finished_at.is_some(), true);
 }

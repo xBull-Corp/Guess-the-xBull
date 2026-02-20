@@ -9,6 +9,7 @@ pub enum StorageKeys {
     Game(BytesN<32>), // -> Game
     Vk,               // -> Bytes
     Index,            // -> u128
+    GameHub,          // -> Address
 }
 
 pub fn admin(e: &Env, value: Option<Address>) -> Option<Address> {
@@ -31,6 +32,10 @@ pub fn index(e: &Env, value: Option<u128>) -> Option<u128> {
     instance_consumer(&e, StorageKeys::Index, value)
 }
 
+pub fn game_hub(e: &Env, value: Option<Address>) -> Option<Address> {
+    instance_consumer(&e, StorageKeys::GameHub, value)
+}
+
 pub fn extend_instance(e: &Env) {
     e.storage().instance().extend_ttl(LEDGER_WEEK, LEDGER_MONTH);
 }
@@ -39,6 +44,7 @@ pub fn extend_instance(e: &Env) {
 #[derive(Clone, Debug)]
 pub struct Game {
     pub id: BytesN<32>,
+    pub index: u128,
     pub creator: Address,
     // This is the keccak256 result, not the original hashed id of the card
     pub creator_card: Option<BytesN<32>>,

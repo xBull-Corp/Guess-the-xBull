@@ -19,6 +19,7 @@ const server: rpc.Server = new rpc.Server(Deno.env.get("RPC_URL")!, {
   allowHttp: true,
 });
 const network: Networks = Deno.env.get("NETWORK_PASSPHRASE")! as Networks;
+const gameHub: string = Deno.env.get("GAME_HUB_ADDRESS")!;
 
 const wasm: Buffer = Buffer.from(Deno.readFileSync(
   "../soroban/target/wasm32v1-none/release/lobby.wasm",
@@ -110,6 +111,8 @@ const deployContractTx = new TransactionBuilder(account, {
           nativeToScVal(5_0000000, { type: "u128" }),
           // new_vk: Bytes
           xdr.ScVal.scvBytes(vk_raw),
+          // new_game_hub: Address
+          new Address(gameHub).toScVal(),
         ],
       }),
     ),

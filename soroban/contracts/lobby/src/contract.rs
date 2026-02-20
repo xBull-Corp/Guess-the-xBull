@@ -1,12 +1,13 @@
 use crate::errors::ContractError;
-use crate::storage::{admin, currency, extend_instance, fee, game, index, vk, Game};
+use crate::game_hub_wasm::Client as GameHubClient;
+use crate::storage::{admin, currency, extend_instance, fee, game, game_hub, index, vk, Game};
 use crate::utils::deposit_funds;
 use soroban_sdk::xdr::ToXdr;
 use soroban_sdk::{contract, contractimpl, panic_with_error, Address, Bytes, BytesN, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, PROOF_BYTES};
 
 trait ContractTrait {
-    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes);
+    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes, new_game_hub: Address);
 
     fn upgrade(e: Env, hash: BytesN<32>);
 
@@ -29,12 +30,13 @@ pub struct Contract;
 
 #[contractimpl]
 impl ContractTrait for Contract {
-    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes) {
+    fn __constructor(e: Env, new_admin: Address, new_currency: Address, new_fee: u128, new_vk: Bytes, new_game_hub: Address) {
         admin(&e, Some(new_admin.clone()));
         currency(&e, Some(new_currency));
         fee(&e, Some(new_fee));
         vk(&e, Some(new_vk));
         index(&e, Some(0));
+        game_hub(&e, Some(new_game_hub));
         extend_instance(&e);
     }
 
@@ -56,6 +58,7 @@ impl ContractTrait for Contract {
             &id.clone(),
             Some(Game {
                 id,
+                index,
                 creator,
                 creator_card: None,
                 opponent: None,
@@ -115,6 +118,17 @@ impl ContractTrait for Contract {
             saved_game.opponent_card = Some(card);
         }
 
+        if saved_game.creator_card.is_some() && saved_game.opponent_card.is_some() {
+            GameHubClient::new(&e, &game_hub(&e, None).unwrap()).start_game(
+                &e.current_contract_address(),
+                &(saved_game.index as u32),
+                &saved_game.creator,
+                &saved_game.clone().opponent.unwrap(),
+                &1,
+                &1,
+            );
+        }
+
         game(&e, &id, Some(saved_game));
     }
 
@@ -145,7 +159,7 @@ impl ContractTrait for Contract {
             target_card[i + 16] = public_bytes.get_unchecked(i as u32 + 48);
         }
 
-        let guessing_card: BytesN<32> = if is_creator {
+        let guessing_card: BytesN<32> = if !is_creator {
             saved_game.clone().creator_card.unwrap()
         } else {
             saved_game.clone().opponent_card.unwrap()
@@ -162,7 +176,7 @@ impl ContractTrait for Contract {
 
         let verification_result = verifier.verify(&proof_bytes, &public_bytes);
 
-        if verification_result.is_err() || target_card != guessing_card {
+        if verification_result.is_err() || &Bytes::from_array(&e, &target_card) != guessing_card.as_bytes() {
             saved_game.winner = if !is_creator {
                 Some(saved_game.creator.clone())
             } else {
@@ -177,6 +191,11 @@ impl ContractTrait for Contract {
         }
 
         saved_game.finished_at = Some(e.ledger().timestamp());
+
+        GameHubClient::new(&e, &game_hub(&e, None).unwrap()).end_game(
+            &(saved_game.index as u32),
+            &(saved_game.clone().winner.unwrap() == saved_game.creator),
+        );
 
         game(&e, &saved_game.id.clone(), Some(saved_game));
     }
