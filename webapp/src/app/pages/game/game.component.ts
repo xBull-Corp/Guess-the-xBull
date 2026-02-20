@@ -155,7 +155,7 @@ import { MessageService } from 'primeng/api';
     </div>
   `,
   host: {
-    class: 'grid grid-cols-2 grid-rows-1 p-4 container mx-auto'
+    class: 'grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-0 grid-rows-1 p-4 container mx-auto'
   },
   styles: `
     .flip-card {
@@ -163,6 +163,8 @@ import { MessageService } from 'primeng/api';
       max-width: 300px;
       height: 300px;
       perspective: 1000px;
+      width: 100%;
+      justify-self: center;
     }
 
     .flip-card-inner {

@@ -6,7 +6,7 @@ players holding and Smart Contracts to handle the bets and winners.
 
 ## Project Structure
 
-The project is separated in 4 different "techs", they are distributed like this:
+The project is separated in 3 different "techs", they are distributed like this:
 
 - WebApp: Angular app.
 - Circuit: Noir.
@@ -32,3 +32,8 @@ Guess the xBull is a game where two players need to guess the card picked by the
 this value is not kept in the blockchain and thus is the value that must be guessed by the other player.
 
 A player uses the circuit (found at `circuit/src/main.nr`) directly in the webapp to generate a proof once it thinks it knows the card, and sends it to the network. there the contract will check if is a valid proof and decide who is the winner based on that.
+
+## Public values
+
+The testnet contract is [CDKRTYQQQORGL5MFLNONSWNXOVXY26WLEI5XA5SP6BSUHULX2GF3L43R](https://stellar.expert/explorer/testnet/contract/CDKRTYQQQORGL5MFLNONSWNXOVXY26WLEI5XA5SP6BSUHULX2GF3L43R), to play you need to have a fully funded account in TESTNET.
+
