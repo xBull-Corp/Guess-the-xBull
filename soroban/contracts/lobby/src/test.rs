@@ -197,20 +197,8 @@ fn test_flow() {
 
     e.cost_estimate().budget().reset_default();
 
-    assert!(contract.try_guess_card(&game_1_id, &public_inputs_bytes, &proof_bytes).is_err());
-
-    // This one should fail because the tx is signed by player_1 when it should have been sent by player_2
     assert!(contract
-        .mock_auths(&[MockAuth {
-            address: &player_1,
-            invoke: &MockAuthInvoke {
-                contract: &contract_id,
-                fn_name: "guess_card",
-                args: (game_1_id.clone(), public_inputs_bytes.clone(), proof_bytes.clone(),).into_val(&e),
-                sub_invokes: &[],
-            },
-        }])
-        .try_guess_card(&game_1_id, &public_inputs_bytes, &proof_bytes)
+        .try_guess_card(&player_2, &game_1_id, &public_inputs_bytes, &proof_bytes)
         .is_err());
 
     contract
@@ -219,9 +207,15 @@ fn test_flow() {
             invoke: &MockAuthInvoke {
                 contract: &contract_id,
                 fn_name: "guess_card",
-                args: (game_1_id.clone(), public_inputs_bytes.clone(), proof_bytes.clone()).into_val(&e),
+                args: (
+                    player_2.clone(),
+                    game_1_id.clone(),
+                    public_inputs_bytes.clone(),
+                    proof_bytes.clone(),
+                )
+                    .into_val(&e),
                 sub_invokes: &[],
             },
         }])
-        .guess_card(&game_1_id, &public_inputs_bytes, &proof_bytes);
+        .guess_card(&player_2, &game_1_id, &public_inputs_bytes, &proof_bytes);
 }

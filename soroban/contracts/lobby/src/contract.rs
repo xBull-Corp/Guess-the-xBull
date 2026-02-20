@@ -21,7 +21,7 @@ trait ContractTrait {
     fn set_card(e: Env, caller: Address, id: BytesN<32>, card: BytesN<32>);
 
     /// This method is called by the person who believes it knows the card of the other player
-    fn guess_card(e: Env, id: BytesN<32>, public_bytes: Bytes, proof_bytes: Bytes);
+    fn guess_card(e: Env, caller: Address, id: BytesN<32>, public_bytes: Bytes, proof_bytes: Bytes);
 }
 
 #[contract]
@@ -118,7 +118,9 @@ impl ContractTrait for Contract {
         game(&e, &id, Some(saved_game));
     }
 
-    fn guess_card(e: Env, id: BytesN<32>, public_bytes: Bytes, proof_bytes: Bytes) {
+    fn guess_card(e: Env, caller: Address, id: BytesN<32>, public_bytes: Bytes, proof_bytes: Bytes) {
+        caller.require_auth();
+
         let mut saved_game: Game = game(&e, &id, None).unwrap_or_else(|| panic_with_error!(&e, ContractError::GameDoesntExist));
 
         if saved_game.creator_card.is_none() || saved_game.opponent_card.is_none() {
@@ -129,25 +131,25 @@ impl ContractTrait for Contract {
             panic_with_error!(&e, ContractError::GameAlreadyFinished);
         }
 
+        let is_creator: bool = if caller == saved_game.creator {
+            true
+        } else if caller == saved_game.clone().opponent.unwrap() {
+            false
+        } else {
+            panic_with_error!(&e, ContractError::InvalidCaller);
+        };
+
         let mut target_card: [u8; 32] = [0u8; 32];
         for i in 0..16 {
             target_card[i] = public_bytes.get_unchecked(i as u32 + 16);
             target_card[i + 16] = public_bytes.get_unchecked(i as u32 + 48);
         }
 
-        let is_creator: bool = if target_card == saved_game.clone().opponent_card.unwrap().to_array() {
-            true
-        } else if target_card == saved_game.clone().creator_card.unwrap().to_array() {
-            false
+        let guessing_card: BytesN<32> = if is_creator {
+            saved_game.clone().creator_card.unwrap()
         } else {
-            panic_with_error!(&e, ContractError::InvalidProof);
+            saved_game.clone().opponent_card.unwrap()
         };
-
-        if is_creator {
-            saved_game.creator.require_auth();
-        } else {
-            saved_game.opponent.clone().unwrap().require_auth();
-        }
 
         if proof_bytes.len() as usize != PROOF_BYTES {
             panic_with_error!(&e, ContractError::InvalidProofLen);
@@ -159,15 +161,20 @@ impl ContractTrait for Contract {
         };
 
         let verification_result = verifier.verify(&proof_bytes, &public_bytes);
-        if verification_result.is_err() {
-            panic_with_error!(&e, ContractError::VerificationFailed);
-        }
 
-        saved_game.winner = if is_creator {
-            Some(saved_game.creator.clone())
+        if verification_result.is_err() || target_card != guessing_card {
+            saved_game.winner = if !is_creator {
+                Some(saved_game.creator.clone())
+            } else {
+                Some(saved_game.opponent.clone().unwrap())
+            };
         } else {
-            Some(saved_game.opponent.clone().unwrap())
-        };
+            saved_game.winner = if is_creator {
+                Some(saved_game.creator.clone())
+            } else {
+                Some(saved_game.opponent.clone().unwrap())
+            };
+        }
 
         saved_game.finished_at = Some(e.ledger().timestamp());
 
