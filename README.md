@@ -9,7 +9,6 @@ players holding and Smart Contracts to handle the bets and winners.
 The project is separated in 4 different "techs", they are distributed like this:
 
 - WebApp: Angular app.
-- Server: Deno app with Hono framework.
 - Circuit: Noir.
 - Soroban: Rust based smart contracts.
 
@@ -21,4 +20,15 @@ in the
 
 ## IMPORTANT
 
-This code has not been fully tested nor has been audited, it could have bugs and it's a game just for fun so keep that in mind if you are going to copy this code for a production app.
+Before we go into some details, let's first know some important facts of this code:
+
+- Even tho we are using Zero Knowledge tech here, you should be aware that this implementation is subject to brute force attacks because of how little options there are in the game. If you use a similar circuit you must be sure that `guess_hash`is random enough and can not be easily guessed.
+- The contract uses a predicted BytesN<32> value in the `Game(BytesN<32>)` ledger entry, this is an issue because if someone creates a game while another user was simulating and signing, it's possible the signed footprint is going to be wrong and the transaction will fail.
+- This code has not been fully tested nor has been audited, it could have bugs and it's a game just for fun so keep that in mind if you are going to copy this code for a production app with money in it.
+
+## How ZK is used in this game?
+
+Guess the xBull is a game where two players need to guess the card picked by the other player, when a player picks a card we generate a hash where one of the inputs is `hash(hash(card_id), hash(address_xdr))`,
+this value is not kept in the blockchain and thus is the value that must be guessed by the other player.
+
+A player uses the circuit (found at `circuit/src/main.nr`) directly in the webapp to generate a proof once it thinks it knows the card, and sends it to the network. there the contract will check if is a valid proof and decide who is the winner based on that.
